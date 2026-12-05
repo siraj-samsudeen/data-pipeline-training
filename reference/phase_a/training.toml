@@ -1,0 +1,3 @@
+[commands]
+load = "python pipeline.py load"
+reload = "python pipeline.py reload --from {date_from} --to {date_to}"
