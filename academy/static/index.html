@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data pipeline training</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/overview">Data pipeline training</a>
+  <div class="project" id="project"></div>
+  <div class="clock" id="clock" title="The world's date"></div>
+</header>
+<div class="layout">
+  <nav class="nav" id="nav" aria-label="Lessons"></nav>
+  <main class="content" id="content"></main>
+  <aside class="side" id="side">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="world" class="on">World</button>
+      <button role="tab" data-tab="check">Check</button>
+      <button role="tab" data-tab="requests">API calls</button>
+      <button role="tab" data-tab="notes">Explain back</button>
+    </div>
+    <section class="panel" id="panel-world"></section>
+    <section class="panel" id="panel-check" hidden></section>
+    <section class="panel" id="panel-requests" hidden></section>
+    <section class="panel" id="panel-notes" hidden></section>
+  </aside>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
