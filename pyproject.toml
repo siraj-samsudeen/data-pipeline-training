@@ -1,0 +1,21 @@
+[project]
+name = "data-pipeline-training"
+version = "0.1.0"
+description = "Learn to build a data pipeline by doing: a toy shop chain, a series of needs, and checks that tell you when you're done."
+requires-python = ">=3.12"
+dependencies = ["duckdb>=1.1"]
+
+[project.scripts]
+world = "toyworld.cli:main"
+check = "checks.cli:main"
+academy = "academy.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["toyworld", "checks", "academy"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
