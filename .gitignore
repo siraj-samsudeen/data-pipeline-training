@@ -1,0 +1,7 @@
+.world/
+.venv/
+__pycache__/
+*.duckdb
+*.duckdb.wal
+.env
+.pytest_cache/
