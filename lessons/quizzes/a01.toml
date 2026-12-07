@@ -1,0 +1,83 @@
+# The A01 quiz: does the trainee understand the problem before building?
+# Every wrong option names the misunderstanding it reveals. The trainee never sees `correct`,
+# `misunderstanding` or `explain` until they pass; the mentor sees which misunderstandings they hit.
+lesson = "a01"
+
+[[question]]
+text = "The world's clock is 2-Feb. After `load` finishes, which store-days should be in bronze?"
+revisit = "What is a closed day? Which stores exist on 1-Feb? (CURRICULUM.md, The chain)"
+explain = "Only closed days can be fetched, and on 2-Feb the only closed day is 1-Feb. The South stores open on 1-Mar."
+  [[question.option]]
+  text = "1-Feb and 2-Feb, for all six stores"
+  misunderstanding = "Thinks today can be loaded, and that every store exists from the start."
+  [[question.option]]
+  text = "1-Feb, for the four North stores"
+  correct = true
+  [[question.option]]
+  text = "1-Feb, for all six stores"
+  misunderstanding = "Did not check when each store opens: the South stores open on 1-Mar."
+  [[question.option]]
+  text = "2-Feb, for the four North stores"
+  misunderstanding = "Reads \"yesterday\" as today: does not know what a closed day is."
+
+[[question]]
+text = "You ask the Shop POS for today's bills and get HTTP 409. What does it mean, and what should `load` do?"
+revisit = "Lesson 00, step 3: what happens when you ask for today's bills?"
+explain = "409 means the day is not closed yet. Asking for it is a mistake in your code, not the API's: load only closed days, and the run succeeds."
+  [[question.option]]
+  text = "The API is having trouble: retry until it answers"
+  misunderstanding = "Treats every error as a temporary failure; it would retry forever."
+  [[question.option]]
+  text = "The day is not closed yet: do not ask for it, and the run still succeeds"
+  correct = true
+  [[question.option]]
+  text = "The API key is wrong: fix the header"
+  misunderstanding = "Does not tell the HTTP errors apart: a wrong key is 401."
+  [[question.option]]
+  text = "There were no sales today: write zero rows for today"
+  misunderstanding = "Confuses \"no data yet\" with \"no sales\": the mistake that later shows false zeros in a report."
+
+[[question]]
+text = "Store S01 had 120 bills on 1-Feb, and the API gives 50 per page. How many calls does that store-day take, and how does your code know it has them all?"
+revisit = "Call /bills for one store-day and read every field of the answer, not only `bills`."
+explain = "3 calls. Every page says how many pages there are (`pages`), so the code asks for pages 1 to `pages`. Guessing from a short or empty page breaks: with exactly 100 bills there is no page 3, and asking for it is an error."
+  [[question.option]]
+  text = "3 calls: each answer says how many pages there are"
+  correct = true
+  [[question.option]]
+  text = "1 call: the API returns all of a day's bills"
+  misunderstanding = "Did not notice paging: would load 50 of the 120 bills and never know."
+  [[question.option]]
+  text = "3 calls: stop when a page has fewer than 50 bills"
+  misunderstanding = "Guesses the end from a short page: with exactly 100 bills it asks for page 3, which does not exist."
+  [[question.option]]
+  text = "4 calls: keep going until a page comes back empty"
+  misunderstanding = "Assumes an empty page marks the end: this API answers a page past the end with an error."
+
+[[question]]
+text = "At Devi Night Mart (open 4 pm to 1:30 am), a bill was rung up at 12:40 am on 2-Feb, shop time. Which day's sales is it?"
+revisit = "CURRICULUM.md, The chain: Devi Night Mart. What is a business day?"
+explain = "1-Feb. A store's business day is its trading day: Devi's day that started at 4 pm on 1-Feb ends at 1:30 am on 2-Feb. The day you asked the API for is that business day."
+  [[question.option]]
+  text = "2-Feb: that is the date on the calendar"
+  misunderstanding = "Does not know a business day can differ from the calendar day."
+  [[question.option]]
+  text = "1-Feb: the trading day that started on 1-Feb"
+  correct = true
+  [[question.option]]
+  text = "1-Feb: `billed_at` is in UTC, and in UTC it is still 1-Feb"
+  misunderstanding = "Right day, wrong reason: the UTC date only matches here by luck of the time zone, and breaks for a store elsewhere."
+
+[[question]]
+text = "One bill on 1-Feb was cancelled. Should it be in `bronze.pos_bills`?"
+revisit = "Why is the first layer called bronze? What would you lose by cleaning while you load?"
+explain = "Yes. Bronze keeps what the source said, as it said it, so everything later can be rebuilt. Leaving cancellations out of sales is the job of a later layer."
+  [[question.option]]
+  text = "Yes: bronze keeps what the source said, and later layers leave cancellations out"
+  correct = true
+  [[question.option]]
+  text = "No: it is not a sale"
+  misunderstanding = "Cleans data while loading it: once dropped, the cancellation can never be counted or explained."
+  [[question.option]]
+  text = "Only if it was cancelled after the day closed"
+  misunderstanding = "Invents a rule the source does not have."

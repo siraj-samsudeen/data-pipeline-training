@@ -22,6 +22,8 @@ def project(tmp_path, breakage=None):
         assert old in src, f"breakage does not apply: {old!r}"
         src = src.replace(old, new)
     (d / "pipeline.py").write_text(src)
+    # a trainee who has passed A01's quiz: its check is locked until then (tests/test_quiz.py)
+    (d / "progress.json").write_text('{"lessons": {"a01": {"quiz": {"passed_at": "2026-02-02T00:00:00Z"}}}}')
     return d
 
 

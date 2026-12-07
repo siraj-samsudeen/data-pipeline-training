@@ -3,6 +3,7 @@
   check a01          check one lesson
   check a            every lesson in phase A, in order, stopping at the first that fails
   check --list       the lessons that have automatic checks
+  check quiz a01     the lesson's quiz on the problem; its check opens once you get every question right
   check progress     what you have passed and what a mentor has signed off
   check signoff a01 --by NAME
                      a mentor records that you explained the lesson back without AI
@@ -43,6 +44,11 @@ def main(argv=None):
         for k, e in sorted(data["lessons"].items()):
             print(f"{k:5} passed {e.get('passed_at', '-'):20} signed off {e.get('signed_off_by', '-')} {e.get('signed_off_at', '')}")
         return 0
+    if argv[0] == "quiz":
+        from checks import quiz
+        if len(argv) < 2:
+            print("check quiz <lesson>"); return 2
+        return quiz.run_in_terminal(argv[1].lower())
     if argv[0] == "signoff":
         if len(argv) < 4 or argv[2] != "--by":
             print("check signoff <lesson> --by <mentor name>"); return 2
@@ -54,8 +60,15 @@ def main(argv=None):
     if not todo:
         print(f"No automatic check for {key!r}. Lessons with checks: {' '.join(sorted(lessons))}")
         return 2
+    from checks import quiz
     failed = 0
     for k in todo:
+        if quiz.exists(k) and not quiz.passed(k):
+            print(f"\n{k.upper()} LOCKED")
+            print(f"  Take the {k.upper()} quiz first: the Quiz tab in the academy, or `check quiz {k}`.")
+            print("  Understand the problem before you build.")
+            failed = 1
+            break
         w = harness.World()
         print(f"\n{k.upper()} ", end="", flush=True)
         try:

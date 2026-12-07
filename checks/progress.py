@@ -33,9 +33,11 @@ def update(lesson: str, project=".", **fields) -> dict:
 
 
 def status(entry: dict, automatic: bool) -> str:
-    """done | passed (waiting for the explain-back) | not started"""
+    """done | passed (waiting for the explain-back) | quiz passed (building) | in progress | not started"""
     if entry.get("signed_off_by"):
         return "done"
     if automatic and entry.get("passed_at"):
         return "passed"
+    if entry.get("quiz", {}).get("passed_at"):
+        return "quiz passed"
     return "not started" if not entry else "in progress"
