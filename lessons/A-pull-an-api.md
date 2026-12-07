@@ -22,25 +22,98 @@ Every call needs the `X-Api-Key` header.
 
 **Set up.** `uv run world clock 2026-02-02`. Yesterday is 1-Feb.
 
-**Build.** Write a `load` command that takes the bills of every store for every closed day you do not
-have yet, and writes them to DuckDB at `WAREHOUSE_PATH`. Read `POS_API_URL` and `POS_API_KEY` from
-the environment. Use Claude Code's plan mode, and read the plan before you approve it. Ask
-it to explain anything you could not explain yourself.
+**The task.** Write a `load` command that takes the bills of every store for every closed day you do
+not have yet, and writes them to DuckDB at `WAREHOUSE_PATH`. Read `POS_API_URL` and `POS_API_KEY`
+from the environment.
 
 **Contract.**
 - `bronze.pos_bills`: one row per bill, with at least `store_id`, `bill_no`, `business_date`, `status`, `version`.
 - `bronze.pos_bill_lines`: one row per line, with at least `store_id`, `bill_no`, `line_no`, `item_code`, `qty`, `unit_price`, `tax_rate`.
 - `training.toml` has `load = "..."`.
 
-**Done when.** `check a01` passes.
+This lesson goes in three steps. Do not skip ahead: the check stays locked until the quiz is passed.
+
+### Step 1. Understand the problem (plan mode, no code)
+
+Start Claude Code and switch to plan mode (Shift+Tab until it says *plan mode*). In plan mode it can
+read and call the API but cannot change a file, which is exactly right while you are still working
+out what the problem is.
+
+Ask it to help you understand, not to solve. For example:
+
+> Read the A01 lesson and the Shop POS in `../data-pipeline-training/toyworld/api.py`. Help me
+> understand the problem: who needs this, what exactly the output is, and everything that could make
+> the numbers wrong. Do not propose a solution or write code.
+
+Then keep asking until you could explain it to someone else: what is a closed day, which stores
+exist on 1-Feb, how paging works, what a business day is, what bronze should keep. Call the API
+yourself and look at real answers.
+
+Write the outcome in your own words, three or four sentences, at the top of your pull request
+description: what `load` produces, and how you will know it is right.
+
+**Then take the quiz** (the *Quiz* tab, or `check quiz a01`), with Claude Code closed. Five questions
+on the problem. You need all five right; you will see which ones are wrong and where to look again,
+never the answer. Every attempt is recorded for your mentor, so take it when you are ready, not to
+find out.
+
+### Step 2. Choose the design (still plan mode)
+
+Ask for the choices, not a plan:
+
+> What design choices do I have for this `load`? For each one give me the options, with pros and
+> cons. Do not choose for me.
+
+Push back on anything you do not follow. Ask "what goes wrong with that option?" and "when would the
+other one be better?". Then decide, yourself.
+
+Write a decision record in `decisions/a01.md`, one short entry per choice:
+
+```
+## <the choice>
+Options: ...
+I chose: ...
+Because: ...
+I would change my mind if: ...
+```
+
+Last, ask Claude Code to help you turn the work into a **test list**: the smallest pieces of
+behaviour, one test each, smallest first. That list is the only plan you approve. Leave plan mode.
+
+### Step 3. Build it test-first (red, green, refactor)
+
+`check a01` is the outer test. Run it now: it fails, because nothing is built yet. It turns green
+when your last small test does.
+
+Add pytest to your project (`uv add --dev pytest`). Then for each test on your list:
+
+1. **Red.** "Write only this test. Run it. Show me that it fails, and why." Read the failure. Does it
+   fail for the reason you expected? A test that never failed proves nothing. Commit: `red: <test>`.
+2. **Green.** "Write the least code that makes it pass. Run all the tests." Read the diff. Commit:
+   `green: <test>`.
+3. **Refactor.** "Is there anything to tidy now, with the tests kept green?" Only if there is. Commit:
+   `refactor: <what>`.
+
+Claude Code likes to write the test and the code at once. Stop it. One step at a time is the point.
+
+Your tests may call the Shop POS while it runs (`uv run world serve`): it answers the same way every
+time for the same clock.
+
+**Done when.**
+- The quiz is passed.
+- `check a01` passes.
+- Your pull request has your outcome statement, `decisions/a01.md` and your test list, and its
+  commits go red, green, refactor.
 
 **Explain back.**
-1. Why "bronze"? What would go wrong if you cleaned the data while loading it?
-2. The bill has a `date` you asked for and a `billed_at` time. Which one is the business date, and why?
-3. What happens if the API has 120 bills for a store-day?
+1. Pick one choice from your decision record. What did you not choose, and what would make you switch?
+2. Which of your tests would fail if the API gave 20 bills a page instead of 50? If none would, why?
+3. Show me one red commit. Why did that test fail, and was it the reason you expected?
+4. Predict, then run: if you run `load` again right now, what will bronze hold?
 
 **In real life.** Most source APIs page their results and limit what you may ask for. Bronze keeps
-what the source said, as it said it, so you can always rebuild everything else.
+what the source said, as it said it, so you can always rebuild everything else. And on every real
+job, most bugs come from building before the problem was understood.
 
 ---
 

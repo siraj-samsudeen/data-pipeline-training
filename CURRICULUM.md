@@ -26,17 +26,29 @@ checker. Lessons in phases F to H ask you to work in the terminal, as you would 
 1. **Read the need.** It is a story: what the business wants, or what broke.
 2. **Set up the world.** Some lessons ask you to turn a dial: make the API flaky, cut a store off,
    or move the clock on.
-3. **Build it with Claude Code.** Start in plan mode. Read the plan. Push back on anything you do
-   not understand. Then let it build.
-4. **Check.** `check <lesson>` runs your pipeline against a private copy of the world and compares
-   with what really happened. *PASS* or *NOT YET* with the reason.
-5. **Explain back, without AI.** Each lesson ends with a few questions. Answer them to your mentor
-   out loud, with Claude Code closed. Five minutes. If you get stuck, the lesson is not done.
-6. **Commit and open a pull request.** One branch and one pull request per lesson, with a description
-   you wrote yourself. Read Claude Code's diff before you push it. When there are two of you, review
-   each other's pull requests before your mentor does.
-7. **Record it.** A passing check writes `progress.json` in your project; your mentor's sign-off
-   after the explain-back is added to it. Commit it with the lesson. Your mentor reads progress from there.
+3. **Understand the problem.** In Claude Code's plan mode, where it can read but not change
+   anything, ask it to help you understand the problem, not to solve it. Write the outcome in your
+   own words. Lessons with a quiz end this step with it: five questions, Claude Code closed, all five
+   right to open the check.
+4. **Choose the design.** Still in plan mode, ask for the design choices with their pros and cons,
+   and decide yourself. Write the decision record. The only plan you approve is a list of tests.
+5. **Build it test-first.** Out of plan mode, one test at a time: red (a test that fails for the
+   reason you expect), green (the least code that passes), refactor. A commit for each.
+6. **Check.** `check <lesson>` runs your pipeline against a private copy of the world and compares
+   with what really happened. *PASS* or *NOT YET* with the reason. It is the outer test: red when you
+   start, green when your last small test is.
+7. **Explain back, without AI.** Each lesson ends with a few questions about your choices and your
+   tests. Answer them to your mentor out loud, with Claude Code closed. If you get stuck, the lesson
+   is not done.
+8. **Commit and open a pull request.** One branch and one pull request per lesson, with your outcome
+   statement, decision record and test list in it. Read Claude Code's diff before you push it. When
+   there are two of you, review each other's pull requests before your mentor does.
+9. **Record it.** The quiz and a passing check write `progress.json` in your project; your mentor's
+   sign-off after the explain-back is added to it. Commit it with the lesson. Your mentor reads
+   progress from there.
+
+A01 is the first lesson written this way, with a quiz. The others still follow it in spirit; their
+quizzes come next.
 
 Lessons marked *mentor-checked* have no automatic check. The "Done when" line says what to show.
 
@@ -140,6 +152,8 @@ blue one has passed its check and waits for the explain-back.
 - **Run the checks yourself** on a trainee's project before the explain-back. Never accept "it passes" in words.
 - **Sign off** after the explain-back, in their academy (Check tab) or with
   `uv run --project <kit> check signoff a01 --by <your name>` in their project folder.
+- **Read the quiz attempts** in the mentor view: the misunderstandings a trainee hit on the way are
+  the questions to ask. `reference/mentor-notes/<lesson>.md` has what each step should produce.
 - **The explain-back is the real test.** If the trainee cannot answer without AI, the lesson goes on.
   Ask why, not what: "Why delete before insert?" not "What does line 40 do?".
 - **Turn dials they do not expect.** After phase A, a quiet `world dial flaky 0.2` before their next
