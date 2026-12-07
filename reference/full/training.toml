@@ -1,0 +1,8 @@
+[commands]
+load = "python pipeline.py load"
+reload = "python pipeline.py reload --from {date_from} --to {date_to}"
+load_backoffice = "python backoffice.py"
+receive = "python south.py receive"
+load_south = "python south.py load"
+build = "python build.py"
+load_loyalty = "python loyalty.py"
