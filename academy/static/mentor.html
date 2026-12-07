@@ -10,7 +10,7 @@
   <div class="project">Progress read from each trainee's <code>progress.json</code>. Pull their repositories first to see the latest.</div></header>
 <main class="content mentor" id="m"></main>
 <script>
-const LABEL = { done: "signed off", passed: "check passed, explain-back pending", "in progress": "notes saved" };
+const LABEL = { done: "signed off", passed: "check passed, explain-back pending", "quiz passed": "quiz passed, building", "in progress": "started" };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 (async () => {
   const r = await (await fetch("/api/mentor")).json();
@@ -20,6 +20,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
   for (const [txt, cls] of [["Trainee", "l"], ["Last commit", "l"]]) head.append(el("th", cls, txt));
   for (const ph of r.phases) { const th = el("th", "l", ph.title); th.title = ph.lessons.map(l => l.id.toUpperCase() + " " + l.title).join("\n"); head.append(th); }
   head.append(el("th", "", "Signed off"));
+  const quizzes = el("div", "quizzes");
   for (const tr of r.trainees) {
     const row = t.insertRow();
     const name = el("td", "l", tr.name); name.title = tr.path; row.append(name);
@@ -30,18 +31,31 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
       for (const l of ph.lessons) {
         const s = tr.lessons[l.id] || "not started";
         total++; if (s === "done") done++;
-        const d = el("span", "dot " + s); d.title = `${l.id.toUpperCase()} ${l.title}: ${LABEL[s] || s}`;
+        const qz = (tr.quizzes || {})[l.id];
+        const d = el("span", "dot " + s.replace(/ /g, "-"));
+        d.title = `${l.id.toUpperCase()} ${l.title}: ${LABEL[s] || s}` + (qz ? `\nquiz: ${qz.attempts} attempt(s)${qz.passed_at ? ", passed" : ""}` : "");
         cell.append(d);
       }
       row.append(cell);
     }
     row.append(el("td", "", `${done} / ${total}`));
+    for (const [lid, qz] of Object.entries(tr.quizzes || {})) {
+      const box = el("div", "quiz-box");
+      box.append(el("strong", "", `${tr.name}, ${lid.toUpperCase()} quiz: ${qz.attempts} attempt(s), ${qz.passed_at ? "passed" : "not passed yet"}`));
+      const ul = el("ul");
+      for (const m of qz.misunderstandings) ul.append(el("li", "", m));
+      if (!qz.misunderstandings.length) ul.append(el("li", "", "No wrong answers."));
+      box.append(ul);
+      quizzes.append(box);
+    }
   }
   const legend = el("p", "hint legend");
-  for (const [s, txt] of [["done", "signed off"], ["passed", "check passed, explain-back pending"], ["in progress", "notes saved"], ["not started", "not started"]]) {
-    legend.append(el("span", "dot " + s), " " + txt + "   ");
+  for (const [s, txt] of [["done", "signed off"], ["passed", "check passed, explain-back pending"], ["quiz passed", "quiz passed, building"], ["in progress", "started"], ["not started", "not started"]]) {
+    legend.append(el("span", "dot " + s.replace(/ /g, "-")), " " + txt + "   ");
   }
   m.append(t, legend, el("p", "hint", "Hover a dot for its lesson. Each column is a phase, its lessons in order."));
+  if (quizzes.childNodes.length) m.append(el("h2", "", "Quizzes: the misunderstandings on the way"),
+    el("p", "hint", "Every wrong answer a trainee gave before passing. Ask about these in the explain-back."), quizzes);
 })();
 </script>
 </body>

@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from checks import progress
+from checks import progress, quiz
 from toyworld import state
 
 from . import lessons as L
@@ -109,7 +109,8 @@ def lesson_payload(lid):
                 prog = progress.load(CFG["project"]).get("lessons", {}).get(lid, {}) if project_info()["ok"] else {}
                 return {"id": lid, "title": l["title"], "phase": ph["id"], "phase_title": ph["title"],
                         "html": markdown.render(l["body"], lesson_link), "questions": l["questions"],
-                        "automatic": lid in AUTO, "progress": prog,
+                        "automatic": lid in AUTO, "progress": prog, "has_quiz": quiz.exists(lid),
+                        "quiz_command": f"cd {project_info().get('path') or '<your project>'} && uv run --project {KIT} check quiz {lid}",
                         "check_command": f"cd {project_info().get('path') or '<your project>'} && uv run --project {KIT} check {lid}"}
     return None
 
@@ -133,7 +134,8 @@ def mentor_payload():
         except Exception:
             last = ""
         rows.append({"name": path.resolve().name, "path": str(path.resolve()), "last_commit": last,
-                     "lessons": {k: progress.status(v, k in AUTO) for k, v in prog["lessons"].items()}})
+                     "lessons": {k: progress.status(v, k in AUTO) for k, v in prog["lessons"].items()},
+                     "quizzes": {k: quiz.summary(v) for k, v in prog["lessons"].items() if v.get("quiz")}})
     return {"trainees": rows, "phases": phases_summary()}
 
 
@@ -220,6 +222,15 @@ class Handler(BaseHTTPRequestHandler):
                     if r["at"] > after:
                         rows.append(r)
             return self._json({"requests": rows[-200:]})
+        if p.startswith("/api/quiz/"):
+            lid = p.rsplit("/", 1)[1]
+            if not quiz.exists(lid):
+                return self._json({"error": "this lesson has no quiz"}, 404)
+            entry = progress.load(CFG["project"])["lessons"].get(lid, {}) if project_info()["ok"] else {}
+            done = bool(entry.get("quiz", {}).get("passed_at"))
+            return self._json({"questions": quiz.public(lid), "passed": done,
+                               "attempts": len(entry.get("quiz", {}).get("attempts", [])),
+                               "explanations": quiz.explanations(lid) if done else None})
         if p == "/api/mentor":
             return self._json(mentor_payload())
         if p.startswith("/api/check/"):
@@ -252,6 +263,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "Who is signing off?"}, 400)
             progress.update(b["lesson"], signed_off_by=by, signed_off_at=progress.now(), project=CFG["project"])
             return self._json({"ok": True, "command": f"uv run --project {KIT} check signoff {b['lesson']} --by {by}"})
+        if p.startswith("/api/quiz/"):
+            lid = p.rsplit("/", 1)[1]
+            if not quiz.exists(lid):
+                return self._json({"error": "this lesson has no quiz"}, 404)
+            if not project_info()["ok"]:
+                return self._json({"error": project_info()["why"]}, 400)
+            r = quiz.grade(lid, b.get("answers", {}), CFG["project"])
+            return self._json(r, 200 if r["ok"] else 400)
         if p == "/api/check/stop":
             if CHECK["proc"] and CHECK["proc"].poll() is None:
                 CHECK["proc"].terminate()

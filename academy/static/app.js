@@ -24,7 +24,8 @@ const DATE = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", 
 const fmtDate = (iso) => iso ? DATE.format(new Date(iso + "T00:00:00Z")).replace(/ /g, "-") : "—";
 const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-const S = { state: null, lesson: null, tab: "world", lastReq: 0, reqs: [], checkLog: [], checkLesson: null };
+const S = { state: null, lesson: null, tab: "world", lastReq: 0, reqs: [], checkLog: [], checkLesson: null, quiz: {}, picks: {}, quizResult: {} };
+const cls = (status) => status.replace(/ /g, "-");
 
 // ---------------------------------------------------------------- state and chrome
 
@@ -67,7 +68,7 @@ function drawNav() {
         class: "lesson" + (route === `#/lesson/${l.id}` ? " on" : ""), href: `#/lesson/${l.id}`,
         title: `${l.title}${l.automatic ? " (checked automatically)" : " (mentor-checked)"} — ${l.status}`,
       }, h("span", { class: "id" }, l.id.toUpperCase()), h("span", { class: "t" }, l.title),
-        h("span", { class: "dot " + l.status.replace(" ", " ") }))),
+        h("span", { class: "dot " + cls(l.status) }))),
     ]),
   );
 }
@@ -115,6 +116,7 @@ async function openLesson(id, scroll = true) {
     h("h1", {}, `${id.toUpperCase()} ${r.title}`),
     h("div", { class: "badges" },
       h("span", { class: "badge" + (r.automatic ? " auto" : "") }, r.automatic ? "Checked automatically" : "Mentor-checked"),
+      r.has_quiz ? h("span", { class: "badge" + (p.quiz?.passed_at ? " ok" : "") }, p.quiz?.passed_at ? "Quiz passed" : "Quiz first") : null,
       p.passed_at ? h("span", { class: "badge ok" }, `Check passed ${fmtDate(p.passed_at.slice(0, 10))}`) : null,
       p.signed_off_by ? h("span", { class: "badge ok" }, `Signed off by ${p.signed_off_by}`) : null),
     body,
@@ -136,7 +138,7 @@ function setTab(t) {
 }
 
 function drawSide() {
-  ({ world: drawWorld, check: drawCheck, requests: drawRequests, notes: drawNotes })[S.tab]();
+  ({ world: drawWorld, quiz: drawQuiz, check: drawCheck, requests: drawRequests, notes: drawNotes })[S.tab]();
 }
 
 function ranBox(res) {
@@ -222,7 +224,12 @@ function drawCheck() {
   if (!l) { put(panel, h("p", { class: "empty" }, "Open a lesson to check it.")); return; }
   const running = S.checkLesson && S.checkRunning;
   const parts = [h("h3", {}, `${l.id.toUpperCase()} ${l.title}`)];
-  if (l.automatic) {
+  const locked = l.has_quiz && !(l.progress && l.progress.quiz && l.progress.quiz.passed_at);
+  if (l.automatic && locked) {
+    parts.push(
+      h("p", { class: "callout" }, "Locked until you pass this lesson's quiz. Understand the problem before you build."),
+      h("button", { class: "primary", onclick: () => setTab("quiz") }, "Take the quiz"));
+  } else if (l.automatic) {
     parts.push(
       h("p", { class: "hint" }, "The checker runs your pipeline against its own private copy of the world, then compares with what really happened. Your own world and warehouse are not touched."),
       h("div", { class: "row" },
@@ -321,6 +328,66 @@ function drawNotes() {
         msg.textContent = r.error || "Saved in progress.json.";
       },
     }, "Save notes"), msg)));
+}
+
+// ---------------------------------------------------------------- quiz
+
+async function drawQuiz() {
+  const panel = $("#panel-quiz");
+  const l = S.lesson;
+  if (!l) { put(panel, h("p", { class: "empty" }, "Open a lesson to take its quiz.")); return; }
+  if (!l.has_quiz) { put(panel, h("p", { class: "empty" }, "This lesson has no quiz yet.")); return; }
+  if (!S.quiz[l.id]) {
+    put(panel, h("p", { class: "empty" }, "Loading…"));
+    S.quiz[l.id] = await api(`/api/quiz/${l.id}`);
+    if (S.lesson !== l || S.tab !== "quiz") return;
+  }
+  const q = S.quiz[l.id], res = S.quizResult[l.id];
+  const picks = (S.picks[l.id] = S.picks[l.id] || {});
+  const parts = [h("h3", {}, `${l.id.toUpperCase()} quiz`)];
+  if (q.passed) {
+    parts.push(h("div", { class: "done-box" }, `Passed${q.attempts ? ` on attempt ${q.attempts}` : ""}. The check is open: go on to step 2 of the lesson. Commit progress.json.`),
+      h("h3", {}, "Why each answer is right"),
+      ...q.explanations.map((e) => h("div", { class: "explain" }, h("strong", {}, `${e.question}. `, ...mdInline(e.text)), h("p", {}, ...mdInline(e.explain)))));
+    put(panel, ...parts);
+    return;
+  }
+  parts.push(h("p", { class: "callout" },
+    "Close Claude Code. These questions are about the problem, not the code. Get all five right to open the check. " +
+    "You will see which ones are wrong and where to look again, never the answer."));
+  if (res && !res.passed) {
+    parts.push(h("div", { class: "result bad" }, h("div", { class: "console" },
+      `${res.score} of ${res.out_of} right (attempt ${res.attempt}).\n` +
+      res.wrong.map((w) => `✘ question ${w.question}: look again at: ${w.revisit}`).join("\n"))));
+  }
+  for (const qu of q.questions) {
+    const wrong = res && res.wrong.some((w) => w.question === qu.id);
+    parts.push(h("fieldset", { class: "q" + (wrong ? " wrong" : "") },
+      h("legend", {}, `${qu.id}. `, ...mdInline(qu.text)),
+      ...qu.options.map((o) => h("label", { class: "opt" },
+        h("input", { type: "radio", name: `q${qu.id}`, checked: picks[qu.id] === o.id, onchange: () => { picks[qu.id] = o.id; } }),
+        h("span", {}, ...mdInline(o.text))))));
+  }
+  const msg = h("span", { class: "hint" });
+  parts.push(h("div", { class: "row" }, h("button", {
+    class: "primary", disabled: !S.state.project.ok, onclick: async () => {
+      const r = await api(`/api/quiz/${l.id}`, { answers: picks });
+      if (r.error) { msg.textContent = r.error; return; }
+      S.quizResult[l.id] = r;
+      S.picks[l.id] = {};
+      S.quiz[l.id] = null;           // a fresh order of options for the next attempt
+      await refresh(); await openLesson(l.id, false);
+      $("#panel-quiz").scrollTop = 0;
+    },
+  }, "Submit answers"), msg),
+  S.state.project.ok ? null : h("p", { class: "callout" }, S.state.project.why),
+  h("div", { class: "hint" }, "Same quiz from a terminal:"), h("div", { class: "cmdline" }, l.quiz_command));
+  put(panel, ...parts);
+}
+
+// `code` in quiz text, rendered safely
+function mdInline(text) {
+  return text.split(/(`[^`]+`)/).map((t) => t.startsWith("`") && t.endsWith("`") ? h("code", {}, t.slice(1, -1)) : t);
 }
 
 // ---------------------------------------------------------------- start

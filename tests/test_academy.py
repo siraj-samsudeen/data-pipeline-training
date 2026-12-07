@@ -61,7 +61,7 @@ def test_lessons_and_automatic_checks_are_listed(academy):
     assert {"00", "a01", "b06", "b07", "d06", "x01"} <= set(lessons)
     assert lessons["a01"]["automatic"] and lessons["x01"]["automatic"] and not lessons["a09"]["automatic"]
     a01 = json.loads(call(base, "/api/lesson/a01")[1])
-    assert "<strong>The need.</strong>" in a01["html"] and len(a01["questions"]) == 3
+    assert "<strong>The need.</strong>" in a01["html"] and len(a01["questions"]) == 4 and a01["has_quiz"]
 
 
 def test_world_buttons_run_the_world_commands(academy):
@@ -76,6 +76,25 @@ def test_world_buttons_run_the_world_commands(academy):
     req = urllib.request.Request("http://127.0.0.1:8700/today", headers={"X-Api-Key": "toy-pos-key-2026"})
     assert json.load(urllib.request.urlopen(req))["today"] == "2026-02-02"
     assert any(r["path"] == "/today" for r in json.loads(call(base, "/api/requests")[1])["requests"])
+
+
+def test_the_quiz_opens_the_check(academy):
+    base, proj = academy
+    assert "A01 LOCKED" in call(base, "/api/check/a01")[1]
+    status, body = call(base, "/api/quiz/a01")
+    assert status == 200 and "correct" not in body and "misunderstanding" not in body
+    q = json.loads(body)
+    assert len(q["questions"]) == 5 and not q["passed"] and q["explanations"] is None
+    from checks import quiz
+    right = {qu["id"]: next(o["id"] for o in qu["option"] if o.get("correct")) for qu in quiz.load("a01")["question"]}
+    wrong = {**right, 1: next(o["id"] for o in quiz.load("a01")["question"][0]["option"] if not o.get("correct"))}
+    r = json.loads(call(base, "/api/quiz/a01", {"answers": wrong})[1])
+    assert not r["passed"] and [w["question"] for w in r["wrong"]] == [1]
+    r = json.loads(call(base, "/api/quiz/a01", {"answers": right})[1])
+    assert r["passed"] and r["attempt"] == 2
+    q = json.loads(call(base, "/api/quiz/a01")[1])
+    assert q["passed"] and len(q["explanations"]) == 5
+    assert call(base, "/api/quiz/a01", {"answers": right}, {"Sec-Fetch-Site": "cross-site"})[0] == 403
 
 
 def test_a_check_streams_and_records_progress(academy):

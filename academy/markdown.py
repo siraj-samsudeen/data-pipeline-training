@@ -58,6 +58,13 @@ def render(md, link=None):
             n = len(m.group(1))
             out.append(f"<h{n}>{inline(m.group(2), link)}</h{n}>")
             i += 1; continue
+        if s.startswith(">"):
+            flush()
+            quote = []
+            while i < len(lines) and lines[i].strip().startswith(">"):
+                quote.append(lines[i].strip()[1:].strip()); i += 1
+            out.append(f"<blockquote>{render(chr(10).join(quote), link)}</blockquote>")
+            continue
         if re.fullmatch(r"-{3,}", s):
             flush(); out.append("<hr>"); i += 1; continue
         if s.startswith("|") and i + 1 < len(lines) and re.match(r"^\|[\s:|-]+\|$", lines[i + 1].strip()):
